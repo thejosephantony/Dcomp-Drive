@@ -82,7 +82,7 @@ def trusted_storage(url: str) -> str:
     return url.rstrip("/")
 
 
-def run_operation(base: str, path: str, size: int, replicas: int, timeout: float) -> dict:
+def run_operation(base: str, path: str, size: int, replicas: int, timeout: float, cleanup_after: bool = True) -> dict:
     """Escrita N copias + leitura direta, com hash conferido em cada etapa."""
     payload = hashlib.sha256(path.encode()).digest()
     data = (payload * ((size + len(payload) - 1) // len(payload)))[:size]
@@ -162,7 +162,7 @@ def run_operation(base: str, path: str, size: int, replicas: int, timeout: float
                 "error": str(exc)}
     finally:
         # So apaga o path criado para este experimento; NAO apaga outros arquivos.
-        if committed:
+        if committed and cleanup_after:
             try:
                 with httpx.Client(timeout=timeout, trust_env=False) as cleanup:
                     cleanup.delete(f"{base}/files/entry", params={"path": path})
