@@ -87,6 +87,7 @@ def run_operation(base: str, path: str, size: int, replicas: int, timeout: float
     payload = hashlib.sha256(path.encode()).digest()
     data = (payload * ((size + len(payload) - 1) // len(payload)))[:size]
     digest = hashlib.sha256(data).hexdigest()
+    started_utc = datetime.now(timezone.utc).isoformat()
     started = time.perf_counter()
     write_id = None
     committed = False
@@ -139,7 +140,8 @@ def run_operation(base: str, path: str, size: int, replicas: int, timeout: float
             read_ms = (time.perf_counter() - t_read) * 1000
             if not valid:
                 raise RuntimeError("Nenhuma leitura com SHA-256 valido")
-            return {"ok": True, "write_ms": round(write_ms, 3),
+            return {"path": path, "utc_start": started_utc, "utc_end": datetime.now(timezone.utc).isoformat(),
+                    "ok": True, "write_ms": round(write_ms, 3),
                     "read_ms": round(read_ms, 3), "bytes": size,
                     "replicas_requested": replicas, "replicas_reported": len(info["replicas"]),
                     "hash_valid": True, "error": ""}
@@ -157,7 +159,8 @@ def run_operation(base: str, path: str, size: int, replicas: int, timeout: float
                                 pass
             except httpx.HTTPError:
                 pass
-        return {"ok": False, "write_ms": None, "read_ms": None,
+        return {"path": path, "utc_start": started_utc, "utc_end": datetime.now(timezone.utc).isoformat(),
+                "ok": False, "write_ms": None, "read_ms": None,
                 "bytes": size, "replicas_requested": replicas, "hash_valid": False,
                 "error": str(exc)}
     finally:
@@ -267,7 +270,7 @@ def main() -> int:
                    "mean_latency_ms": statistics.mean(samples) if samples else None,
                    "p95_latency_ms": percentile95(samples)}
             repeats.append(row)
-            write_jsonl(raw, [{**row, "operation": j, **x} for j, x in enumerate(results)])
+            write_jsonl(raw, [{**row, **x} for x in results])
             print(f"rep {repeat}: clientes={clients} KiB={size//1024} N={factor} "
                   f"ok={len(successful)}/{len(results)} "
                   f"MiB/s={row['throughput_mib_s']:.3f}", flush=True)
