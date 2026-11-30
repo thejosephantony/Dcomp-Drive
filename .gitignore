@@ -14,5 +14,6 @@ venv/
 .vscode/
 
 # Segredos locais
+.env.parte2
 .env
 *.env.local
