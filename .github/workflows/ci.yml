@@ -16,10 +16,15 @@ jobs:
       - name: Install dependencies
         run: pip install -r requirements.txt
       - name: Compile Python
-        run: python -m compileall -q client controller storage tests migrations
+        run: python -m compileall -q client controller storage tests migrations scripts
       - name: Run controller tests
         run: python -m pytest -q tests
       - name: Validate Docker Compose
         run: |
           cp .env.example .env
           docker compose config --quiet
+
+      - name: Validate isolated Parte 2 Compose
+        run: |
+          python scripts/init_part2_env.py
+          docker compose -p dcomp-parte2 -f docker-compose.part2.yml --env-file .env.parte2 config --quiet
