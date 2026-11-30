@@ -176,6 +176,49 @@ estruturados com timestamp para obter tempos mais precisos.
 - `docker stats --no-stream`, `free -h`, `df -h` e `/metrics` são
   evidência suplementar para CPU, RAM, disco e tráfego.
 
+### Dataset reprodutivel para falhas: E7/E9 e RF5
+
+```bash
+# Prepare a massa antes de parar qualquer no (20 MiB logicos, N=3).
+$DC run --rm client /app/scripts/part2_failure_dataset.py prepare \
+  --count 20 --size-kib 1024 --replicas 3 \
+  --manifest /results/falha-20mib-manifest.json
+
+# Com os dados preservados, rode o monitor do bloco anterior e pare
+# o storage-2 em outro terminal; anote os horarios UTC de cada evento.
+# Em seguida confirme leitura e recomposicao (tempo maximo 120 s).
+$DC run --rm client /app/scripts/part2_failure_dataset.py verify \
+  --manifest /results/falha-20mib-manifest.json --wait-seconds 120 \
+  --output /results/falha-20mib-verificacao-$(date -u +%Y%m%dT%H%M%SZ).json
+
+# Somente DEPOIS de guardar as evidencias e confirmar os hashes:
+$DC run --rm client /app/scripts/part2_failure_dataset.py cleanup \
+  --manifest /results/falha-20mib-manifest.json
+```
+
+*20 MiB logicos nao sao 5 GiB/10 GiB*. Este é um ensaio inicial de
+correcao e recuperacao, nao substitui o experimento de escala do E7.
+Se uma validacao retornar falha ou estado parcial, guarde o arquivo
+JSON e o log completo antes de corrigir.
+
+### Graficos usando exclusivamente valores medidos
+
+```bash
+# Rodar no host EC2 ou em maquina com os resultados copiados:
+python3 scripts/part2_graphs.py results/parte2/E2-*/summary.json \
+  --output results/parte2/graficos
+python3 scripts/part2_graphs.py results/parte2/E3-*/summary.json \
+  --output results/parte2/graficos
+python3 scripts/part2_graphs.py results/parte2/E5-*/summary.json \
+  --output results/parte2/graficos
+```
+
+Os graficos SVG mostram medias e barras de IC95% calculadas a partir
+dos arquivos de resultados reais. **Nao e possivel gera-los sem
+executar os experimentos primeiro.** Para E1/E9, combine resultados
+de topologias/fases controladas usando o mesmo comando com varios
+`summary.json`.
+
 ## 3. Testes funcionais (RF1–RF12)
 
 Cada caso documenta: ID, objetivo, passos, resultado esperado, resultado
