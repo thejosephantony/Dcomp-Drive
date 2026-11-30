@@ -9,7 +9,10 @@
 
 Projeto da disciplina **Sistemas Distribuídos (COMP0470)** da Universidade Federal de Sergipe. Desenvolvido para estudar replicação de dados, detecção de falhas, consistência, recuperação e separação dos planos de controle e de dados.
 
-[**Instalação**](#inicialização) · [**Arquitetura**](#arquitetura) · [**Comandos**](#operações-com-arquivos) · [**Interface web**](#interface-web) · [**Testes**](#testes-e-evidências) · [**Documentação**](#documentação)
+[**Instalação**](#inicialização) · [**Arquitetura**](#arquitetura) · [**Comandos**](#operações-com-arquivos) · [**Interface web**](#interface-web) · [**Testes**](#testes-e-evidências) · [**Parte 2**](#parte-2--avaliação-experimental) · [**Documentação**](#documentação)
+
+
+> **Entrega da Parte 2:** [resultados experimentais](#parte-2--avaliação-experimental) · [versão avaliada](https://github.com/thejosephantony/Dcomp-Drive/tree/parte2-avaliada-2026-11-29) · [relatório e evidências (release)](https://github.com/thejosephantony/Dcomp-Drive/releases/tag/parte2-avaliada-2026-11-29)
 
 ---
 
@@ -75,7 +78,7 @@ flowchart LR
 
 **Plano de controle:** diretórios, versões, hash esperado, alocação, estados de nós, capacidade e tarefas de recuperação. **Plano de dados:** escrita, leitura e cópia dos objetos entre os nós. Cada Storage Node dispõe de um volume Docker independente.
 
-> **Escopo do ambiente:** os cinco storages são contêineres na **mesma instância EC2**, não máquinas físicas independentes. O laboratório demonstra falhas de nós lógicos; não demonstra resistência à perda do host inteiro.
+> **Escopo do ambiente:** os cinco storages da Parte 1 e os até oito da Parte 2 são contêineres na **mesma instância EC2**, não máquinas físicas independentes. O laboratório demonstra falhas de nós lógicos; não demonstra resistência à perda do host inteiro.
 
 ### Protocolo de gravação
 
@@ -297,9 +300,80 @@ Os tempos vão para `tests/results/` (JSON por execução e CSV acumulado); `--o
 
 Os resultados acima foram obtidos na EC2; **não representam medição de desempenho nem execução bem-sucedida do GitHub Actions**. Os registros estão em [evidências da Parte 1](docs/evidencias/parte1/aws-validacao-integrada-2026-11-17.md). O ensaio de corrupção e reparação está documentado em [RF4](docs/rf4-corruption-demo.md).
 
+## Parte 2 — Avaliação experimental
+
+A segunda etapa foi executada em 29–30/11/2026 (registros em UTC), em uma instância AWS EC2 t3.medium (2 vCPUs, 3,7 GiB de RAM utilizável, EBS de 30 GiB, Ubuntu 24.04 LTS). O laboratório independente utiliza PostgreSQL 17, um controlador e até oito Storage Nodes em Docker, sem alterar a stack da Parte 1.
+
+- **Versão avaliada:** [parte2-avaliada-2026-11-29](https://github.com/thejosephantony/Dcomp-Drive/tree/parte2-avaliada-2026-11-29) — `1fb01139c3e51c56091c37a7dac38e7b62467809`.
+- **Relatório técnico ABNT e pacote de evidências:** [página da release da Parte 2](https://github.com/thejosephantony/Dcomp-Drive/releases/tag/parte2-avaliada-2026-11-29).
+- **Reprodução:** [guia de ensaios e metodologia](docs/parte2-testes-avaliacao.md) · [PR #24](https://github.com/thejosephantony/Dcomp-Drive/pull/24).
+
+### Síntese dos resultados
+
+| Indicador | Resultado observado |
+| :--- | :--- |
+| Suíte automatizada na EC2 | 81 testes aprovados, 1 aviso |
+| CI do commit avaliado | Aprovada |
+| Experimentos | 9 de 9 com resultados (cobertura parcial de algumas configurações) |
+| Ciclos de benchmark E1/E2/E3/E5/E6/E8/E9 | 2.239 de 2.366 bem-sucedidos; 127 falhas no cenário de 32 clientes do E2 |
+| E4 — metadados | 3.300 arquivos experimentais criados ao longo das repetições |
+| E7 — recuperação | 9/9 ensaios aprovados, 156 arquivos verificados, 624 MiB de volume lógico acumulado |
+| Estado final do laboratório | 8 nós HEALTHY, 49 arquivos HEALTHY, sem arquivos indisponíveis ou sub-replicados |
+
+| Experimento | Configuração avaliada | Resultado em destaque |
+| :--- | :--- | :--- |
+| E1 — Escalabilidade horizontal | 5, 6 e 8 nós; 4 clientes | Vazão média de 4,11 / 4,45 / 4,43 MiB/s |
+| E2 — Carga concorrente | 1, 2, 4, 8, 16 e 32 clientes | Pico médio de aproximadamente 4,86 MiB/s com 4 clientes; saturação com 32 |
+| E3 — Tamanho de arquivo | 1 KiB a 10 MiB | Vazão média de 0,0038 a 14,02 MiB/s |
+| E4 — Metadados | 100 e 1.000 arquivos adicionais | Listagem média de 0,85 s e 7,26 s |
+| E5 — Replicação | N=1 a N=4 | Vazão de 5,94 para 2,58 MiB/s |
+| E6 — Criptografia | AES desligada/ligada; 1 e 10 MiB | Redução observada de vazão de 7,5% e 16,2%; 100/100 ciclos válidos |
+| E7 — Recuperação em escala | 16, 64 e 128 MiB lógicos; 3 repetições | Recuperação média após detecção de 16,63 / 25,71 / 40,83 s |
+| E8 — Expansão sob carga | Entrada real do sexto nó | Primeiro HEALTHY após 4,89 s; 192/192 ciclos válidos |
+| E9 — Falha durante carga | 8 nós inicialmente; parada real de um nó | 384/384 ciclos válidos; detecção observada em 9,38 s e catálogo recuperado em 104,80 s |
+
+A vazão dos benchmarks considera bytes lógicos dos ciclos bem-sucedidos por tempo de execução, não a soma do tráfego físico de todas as réplicas. Os resultados detalhados, dados brutos, médias e IC95% constam do relatório e das evidências. O E7 estima vazão a partir do volume afetado e do tempo de recuperação, não da medição direta da rede.
+
+### Requisitos funcionais (RF1–RF12)
+
+| Requisito | Validação na Parte 2 |
+| :--- | :--- |
+| RF1 / RF2 — Arquivos e comunicação | CLI HTTP real, API REST, operações de arquivos/diretórios e SHA-256 de três réplicas |
+| RF3 — Replicação | N=1–4; destinos lógicos distintos e rejeições HTTP 507 |
+| RF4 — Integridade | Parcial: corrupção injetada, scrubbing manual e reparo automático; periodicidade não revalidada |
+| RF5 — Recuperação | Parcial: falha simples recuperada; na falha dupla, leituras íntegras, mas replicação completa não confirmada dentro de 120 s |
+| RF6 — Descoberta | Entrada de novo nó sob carga e reintegração de nós |
+| RF7 — Capacidade | Parcial: capacidade e rejeições verificadas; drain não revalidado nesta etapa |
+| RF8 — Concorrência | Conflito de escrita e 12 leituras íntegras no ensaio funcional |
+| RF9 — Criptografia | AES-256-GCM opcional; inspeção física de três cópias cifradas e leitura íntegra |
+| RF10 — Persistência | Dois reinícios do controlador, catálogo e auditoria de réplicas preservados |
+| RF11 / RF12 — Observabilidade | Status, métricas e logs estruturados com eventos de falha e reparo |
+
+Classificação conservadora: nove requisitos aprovados nos cenários avaliados e três parcialmente validados. A presença de um resultado experimental não significa cobertura integral de todos os cenários do enunciado.
+
+### Reproduzir a Parte 2
+
+Use uma cópia separada da versão congelada, com Docker e Python 3 disponíveis no host:
+
+```bash
+git clone --branch parte2-avaliada-2026-11-29 https://github.com/thejosephantony/Dcomp-Drive.git Dcomp-Drive-Parte2
+cd Dcomp-Drive-Parte2
+python3 scripts/init_part2_env.py
+mkdir -p results/parte2
+
+docker compose -p dcomp-parte2 -f docker-compose.part2.yml --env-file .env.parte2 up -d --build
+curl -fsS http://127.0.0.1:18002/status
+```
+
+Aguarde os cinco nós iniciais ficarem HEALTHY. Para usar oito nós, acrescente `--profile scale8` ao comando Compose de inicialização. Utilize os procedimentos do [guia experimental](docs/parte2-testes-avaliacao.md) para executar os benchmarks, monitoramento e ensaios de recuperação.
+
+**Atenção:** não reutilize o nome de projeto de uma stack com dados que precisam ser preservados. Não publique `.env.parte2`, chaves AES ou credenciais PostgreSQL; não execute `down -v`. O controlador experimental fica restrito a `127.0.0.1:18002`. Os testes que param nós devem ocorrer apenas no laboratório isolado.
+
 ## Limitações conhecidas
 
-- Os cinco storages compartilham um host EC2 e seu armazenamento subjacente; volumes isolados não equivalem a cinco máquinas físicas.
+- Os storages de ambas as etapas compartilham um único host EC2 e seu armazenamento subjacente; volumes isolados não equivalem a máquinas físicas independentes.
+- A avaliação da Parte 2 não cobre todas as escalas propostas (12 nós, arquivos de 100 MiB–1 GiB, catálogos de 10 mil/100 mil arquivos e recuperação em gigabytes); não houve caracterização completa da banda de rede, nem isolamento do custo do SHA-256.
+- A saturação observada no E2 inclui evidência de esgotamento do pool de conexões PostgreSQL/SQLAlchemy. O agendamento de reparos e a competição pelos recursos do host também limitam a escalabilidade.
 - O controlador e o PostgreSQL não possuem redundância automática.
 - A CLI direta e o reparador carregam objetos inteiros em memória; não há fragmentação independente em chunks.
 - O dashboard utiliza o gateway do controlador; somente a CLI Docker segue o caminho direto de dados.
@@ -311,6 +385,8 @@ Os resultados acima foram obtidos na EC2; **não representam medição de desemp
 
 | Documento | Conteúdo |
 | :--- | :--- |
+| [Relatório e evidências da Parte 2 (release)](https://github.com/thejosephantony/Dcomp-Drive/releases/tag/parte2-avaliada-2026-11-29) | PDF acadêmico, dados experimentais, gráficos e scripts |
+| [Guia da Parte 2](docs/parte2-testes-avaliacao.md) | Protocolo de reprodução E1–E9 e RF1–RF12 |
 | [Relatório técnico da Parte 1](docs/relatorio-tecnico-parte1.md) | Arquitetura, protocolos, decisões e divisão das tarefas |
 | [Roteiro da demonstração](docs/roteiro-demonstracao-parte1.md) | Apresentação com interface web, falha e corrupção |
 | [Checklist de entrega](docs/ENTREGA_PARTE1.md) | Repositório, relatório, vídeo e conferência final |
